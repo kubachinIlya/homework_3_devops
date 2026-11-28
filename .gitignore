@@ -21,3 +21,7 @@ id_rsa*
 .idea/
 .vscode/
 .DS_Store
+
+
+# file created during develompent
+answers*.md

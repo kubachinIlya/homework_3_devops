@@ -1,3 +1,6 @@
+# моя рабочая копия для сверки — в PR не идёт
+.reference/
+
 # сгенерированные данные и логи
 part1-hdfs/data/*
 !part1-hdfs/data/.gitkeep

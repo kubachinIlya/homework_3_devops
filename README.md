@@ -1,4 +1,4 @@
-# HW3 — Hadoop, ClickHouse, Redis (трек DevOps)
+﻿# HW3 — Hadoop, ClickHouse, Redis (трек DevOps)
 
 Домашняя работа №3 курса «Разработка высоконагруженных систем» (ИТМО, осень 2026).
 Дедлайн: 2026-12-12 23:59 UTC+3.
@@ -13,6 +13,9 @@
 
 Всё поднимается одним `docker-compose.yml`; части можно запускать по отдельности
 профилями и явным перечислением сервисов.
+
+**Скринкаст по трём частям** (≈1.5 мин, ~20 секунд на часть):
+[screencast.mp4](screencast.mp4)
 
 ## Структура
 
@@ -33,6 +36,8 @@ homework_3_devops/
     ├── conf/redis.conf         # AOF + maxmemory + allkeys-lfu
     ├── scripts/load.py         # rate limiter на Lua + нагрузка (stdlib, без зависимостей)
     └── screenshots/
+
+screencast.mp4                  # ролик по трём частям
 ```
 
 ## Запуск
@@ -73,7 +78,7 @@ docker compose --profile tools run --rm redis-load
 из них 9 697 битых (0.2 %) — генерируются детерминированно (`--seed 42`) и загружаются
 init-сервисами, без ручных шагов.
 
-**Блоки и реплики** (`part1-hdfs/screenshots/fsck.txt`):
+**Блоки и реплики** (`part1-hdfs/screenshots/PART_1fsck.txt`):
 
 ```
 /data/events.csv 220200966 bytes, replicated: replication=3, 14 block(s):  OK
@@ -120,7 +125,7 @@ init-сервисами, без ручных шагов.
 
 ### Эксперимент: combiner
 
-![счётчики обоих прогонов](part1-hdfs/screenshots/Combiner_summary.png)
+![счётчики обоих прогонов](part1-hdfs/screenshots/PART_1Combiner_summary.png)
 
 | Счётчик | без combiner | с combiner |
 |---|---|---|
@@ -162,9 +167,8 @@ combiner был бы неверен (среднее из средних ≠ ср
 Пользователь `analyst_ro`: `sha256_password`, `readonly=1`, `max_memory_usage=2GB`,
 `max_execution_time=30`, квота 100 запросов в час; у `default` пароль не пустой.
 
-![три запроса](part2-clickhouse/screenshots/01-queries.png)
-![схема таблицы](part2-clickhouse/screenshots/02-schema.png)
-![отказ в записи для analyst_ro](part2-clickhouse/screenshots/03-readonly.png)
+![три запроса и проверка ролей](part2-clickhouse/screenshots/PART_2_clickhouse_data_1.png)
+![данные и права](part2-clickhouse/screenshots/PART_2_clickhouse_data_2.png)
 
 Проверка: `SELECT count() FROM analytics.events` → `10000000`;
 `SELECT name, auth_type FROM system.users` → `default plaintext_password`,
@@ -187,9 +191,9 @@ combiner был бы неверен (среднее из средних ≠ ср
 (ровно 50 пользователей × лимит 10), TTL ключа после прогона — около 60 секунд,
 `aof_enabled:1`, `aof_last_write_status:ok`, `maxmemory_policy:allkeys-lfu`.
 
-![нагрузка](part3-redis/screenshots/01-load.png)
-![INFO memory и persistence](part3-redis/screenshots/02-info.png)
-![сценарий вручную](part3-redis/screenshots/03-ratelimit.png)
+![запуск Redis и конфиг](part3-redis/screenshots/PART_3_redis_start.png)
+![сценарий rate limiter вручную](part3-redis/screenshots/PART_3_ratelimit_redis.png)
+![INFO memory и persistence](part3-redis/screenshots/PART_3_persistent_and_memory.png)
 
 ---
 

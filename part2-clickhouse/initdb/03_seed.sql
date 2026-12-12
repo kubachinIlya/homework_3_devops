@@ -7,7 +7,7 @@
 --  * event_type вычисляется из w, чтобы веса были неравномерными;
 --  * amount зависит от уже готового event_type, поэтому ещё один уровень.
 --
--- Распределение amount — логнормальное: exp(3.4 + 0.9*N(0,1)).
+-- Распределение amount — логнормальное: exp(3.4 + 0.9*randNormal(0,1)).
 -- Медиана ~30, хвост уходит в тысячи — как реальные чеки.
 -- У view/click/add_to_cart/login денег нет по смыслу события.
 
@@ -18,7 +18,7 @@ SELECT
     user_id,
     country,
     if(event_type IN ('purchase', 'refund'),
-       toDecimal64(round(exp(3.4 + 0.9 * normal_rand()), 2), 2),
+       toDecimal64(round(exp(3.4 + 0.9 * randNormal(0, 1)), 2), 2),
        toDecimal64(0, 2)) AS amount
 FROM
 (

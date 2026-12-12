@@ -23,14 +23,35 @@ x-hadoop: &hadoop
 
 services:
   # ------------------------------------------------------------ HDFS
+  # Форматирование каталога метаданных: выполняется один раз, только если fsimage ещё нет.
+  # Отдельный сервис, а не ручная команда, потому что `docker compose up` на чистой машине
+  # должен поднимать кластер без дополнительных шагов. Повторный формат стёр бы данные,
+  # поэтому проверяем наличие .../current/VERSION.
+  namenode-init:
+    <<: *hadoop
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - |
+        if [ -f /hadoop/dfs/name/current/VERSION ]; then
+          echo "[namenode-init] каталог уже отформатирован, пропускаю"
+        else
+          hdfs namenode -format -nonInteractive
+        fi
+    volumes:
+      - ./part1-hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./part1-hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - namenode-data:/hadoop/dfs/name
+
   namenode:
     <<: *hadoop
     hostname: namenode
     command: ["hdfs", "namenode"]
     restart: unless-stopped
-    environment:
-      # первый старт: если каталог пуст — отформатировать (создать fsimage)
-      ENSURE_NAMENODE_DIR: /hadoop/dfs/name
+    depends_on:
+      namenode-init:
+        condition: service_completed_successfully
     volumes:
       - ./part1-hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
       - ./part1-hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
@@ -137,6 +158,50 @@ services:
       - ./part1-hdfs/scripts:/scripts:ro
       - mr-logs:/logs
 
+  # ------------------------------------------------------------ ClickHouse
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    hostname: clickhouse
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8123:8123"   # HTTP
+      - "127.0.0.1:9000:9000"   # native protocol
+    environment:
+      CLICKHOUSE_DB: analytics
+      # у пользователя default пароль не пустой (требование задания)
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: "hw3_default_2026"
+      # без этого CREATE USER из init-скрипта не сработает: SQL-управление доступом выключено
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ch-data:/var/lib/clickhouse
+      # 01_, 02_, 03_ — порядок задан префиксом; выполняются только при пустом каталоге данных
+      - ./part2-clickhouse/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user default --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      # seed 10 млн строк выполняется при первом старте, поэтому стартовое окно большое
+      start_period: 180s
+
+  # ------------------------------------------------------------ Redis
+  redis:
+    image: redis:7.4
+    hostname: redis
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./part3-redis/conf/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
 networks:
   bigdata:
 
@@ -147,3 +212,5 @@ volumes:
   dn3-data:        # блоки DataNode 3
   rawdata:         # сгенерированный CSV до загрузки в HDFS
   mr-logs:         # логи job'ов
+  ch-data:         # данные ClickHouse (/var/lib/clickhouse)
+  redis-data:      # AOF/RDB файлы Redis (/data)

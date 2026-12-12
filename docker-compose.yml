@@ -202,6 +202,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # Нагрузочный сценарий части 3 (одноразово):
+  #   docker compose --profile tools run --rm redis-load
+  redis-load:
+    image: python:3.12-slim
+    profiles: ["tools"]
+    restart: "no"
+    command: ["python3", "/scripts/load.py"]
+    environment:
+      REDIS_HOST: redis
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./part3-redis/scripts:/scripts:ro
+
 networks:
   bigdata:
 
